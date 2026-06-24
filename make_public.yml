@@ -1,0 +1,39 @@
+name: Make Video Public
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  make-public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install --quiet google-api-python-client google-auth-httplib2 google-auth-oauthlib
+
+      - name: Make public
+        env:
+          YT_CLIENT_ID:     ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: python make_public.py
+
+      - name: Commit state
+        run: |
+          git config user.email "shorts-bot@github.com"
+          git config user.name "Shorts Bot"
+          git add state/latest_video.json
+          git diff --staged --quiet || git commit -m "Video made public [skip ci] $(date '+%Y-%m-%d')"
+          git push

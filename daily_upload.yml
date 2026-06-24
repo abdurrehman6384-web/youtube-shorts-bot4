@@ -1,0 +1,48 @@
+name: Daily Shorts Upload
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y ffmpeg fonts-liberation fonts-dejavu-core
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install --quiet -r requirements.txt
+
+      - name: Run bot
+        env:
+          GEMINI_API_KEY:   ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID:     ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          CHANNEL_NAME:     ${{ secrets.CHANNEL_NAME }}
+        run: python main.py
+
+      - name: Commit state
+        run: |
+          git config user.email "shorts-bot@github.com"
+          git config user.name "Shorts Bot"
+          git add state/latest_video.json
+          git diff --staged --quiet || git commit -m "Video uploaded [skip ci] $(date '+%Y-%m-%d')"
+          git push
